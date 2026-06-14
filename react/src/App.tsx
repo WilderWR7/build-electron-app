@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiUrl, API_BASE_URL } from "./config/api";
+import { Link } from "react-router";
 
 type ApiResponse = unknown;
 
@@ -69,6 +70,9 @@ export default function App() {
             >
               {loading ? "Cargando..." : "Recargar"}
             </button>
+            <Link to={"/hello"}>
+              <button className="w-full mt-4">Ir</button>
+            </Link>
           </header>
 
           <section className="p-5">
