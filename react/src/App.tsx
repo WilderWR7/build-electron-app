@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
+import { apiUrl, API_BASE_URL } from "./config/api";
 
 type ApiResponse = unknown;
 
-const API_URL = "https://jsonplaceholder.typicode.com/users";
+const USERS_URL = apiUrl("/users");
 
 export default function App() {
   const [data, setData] = useState<ApiResponse>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -15,7 +17,7 @@ export default function App() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(API_URL);
+        const response = await fetch(USERS_URL);
 
         if (!response.ok) {
           throw new Error(`Error ${response.status}: ${response.statusText}`);
@@ -42,7 +44,7 @@ export default function App() {
       }
     };
     fetchData();
-  }, []);
+  }, [reloadKey]);
 
   return (
     <main className="min-h-screen bg-gray-100 p-4 sm:p-8">
@@ -54,12 +56,15 @@ export default function App() {
                 Resultado de la API
               </h1>
 
-              <p className="mt-1 break-all text-sm text-gray-500">{API_URL}</p>
+              <p className="mt-1 break-all text-sm text-gray-500">
+                API local: {API_BASE_URL}
+              </p>
             </div>
 
             <button
               type="button"
               disabled={loading}
+              onClick={() => setReloadKey((value) => value + 1)}
               className="mt-4 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50 sm:mt-0"
             >
               {loading ? "Cargando..." : "Recargar"}
