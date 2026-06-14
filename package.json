@@ -1,0 +1,87 @@
+{
+  "name": "wildsystems-inventory-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "main": "electron-dist/main.js",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "clean:release": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"if (Test-Path 'release') { Remove-Item -LiteralPath 'release' -Recurse -Force }\"",
+    "clean:nest-runtime": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"if (Test-Path 'build/nest-runtime') { Remove-Item -LiteralPath 'build/nest-runtime' -Recurse -Force }\"",
+    "install:all": "pnpm install && pnpm --dir react install && pnpm --dir nest install",
+    "dev": "concurrently -k \"pnpm --dir react dev --host 127.0.0.1\" \"pnpm --dir nest start:dev\" \"pnpm electron:dev\"",
+    "electron:dev": "pnpm electron:build && cross-env ELECTRON_DEV_SERVER_URL=http://127.0.0.1:5173 ELECTRON_USE_EXTERNAL_NEST=1 electron .",
+    "electron:build": "tsc -p electron/tsconfig.json && powershell -NoProfile -ExecutionPolicy Bypass -Command \"Copy-Item -LiteralPath 'electron/src/loading.html' -Destination 'electron-dist/loading.html' -Force\"",
+    "nest:runtime": "pnpm clean:nest-runtime && powershell -NoProfile -ExecutionPolicy Bypass -Command \"New-Item -ItemType Directory -Force -Path 'build/nest-runtime' | Out-Null; Copy-Item -LiteralPath 'nest/dist' -Destination 'build/nest-runtime/dist' -Recurse -Force; Copy-Item -LiteralPath 'nest/.env' -Destination 'build/nest-runtime/.env' -Force; Copy-Item -LiteralPath 'nest/package.json' -Destination 'build/nest-runtime/package.json' -Force; Copy-Item -LiteralPath 'nest/pnpm-lock.yaml' -Destination 'build/nest-runtime/pnpm-lock.yaml' -Force\" && pnpm --dir build/nest-runtime install --prod --frozen-lockfile --config.node-linker=hoisted",
+    "build": "pnpm --dir react build && pnpm --dir nest build && pnpm nest:runtime && pnpm electron:build",
+    "setup": "pnpm install:all",
+    "start": "pnpm dev",
+    "package": "pnpm clean:release && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false pnpm build && electron-builder --dir",
+    "make": "pnpm package",
+    "make:all": "pnpm install:all && pnpm make"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "concurrently": "^9.2.1",
+    "cross-env": "^7.0.3",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.7.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "electron-winstaller"
+    ]
+  },
+  "build": {
+    "appId": "com.wildsystems.inventory",
+    "productName": "WildSystems Inventory",
+    "artifactName": "WildSystems-Inventory-Setup-${version}.${ext}",
+    "asar": true,
+    "compression": "normal",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron-dist/**/*",
+      "react/dist/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/nest-runtime/dist",
+        "to": "nest/dist"
+      },
+      {
+        "from": "build/nest-runtime/.env",
+        "to": "nest/.env"
+      },
+      {
+        "from": "build/nest-runtime/node_modules",
+        "to": "nest/node_modules",
+        "filter": [
+          "**/*",
+          "!**/*.d.ts",
+          "!**/*.map",
+          "!**/README*",
+          "!**/readme*",
+          "!**/CHANGELOG*",
+          "!**/changelog*",
+          "!**/LICENSE*",
+          "!**/license*",
+          "!**/test/**",
+          "!**/tests/**",
+          "!**/__tests__/**",
+          "!**/docs/**",
+          "!**/.bin/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": "dir",
+      "requestedExecutionLevel": "requireAdministrator",
+      "signAndEditExecutable": false
+    }
+  }
+}

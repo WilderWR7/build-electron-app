@@ -1,0 +1,687 @@
+Quiero convertir este proyecto en una aplicación de escritorio para Windows utilizando Electron.
+
+En la raíz del proyecto ya existen estas carpetas y archivos:
+
+```text
+/
+├── react/
+├── nest/
+└── postgresql-17.10-2-windows-x64.exe
+```
+
+Donde:
+
+* `react`: frontend desarrollado con React.
+* `nest`: backend desarrollado con NestJS.
+* `postgresql-17.10-2-windows-x64.exe`: instalador oficial de PostgreSQL 17 para Windows x64.
+
+Necesito que primero revises la estructura, scripts, dependencias, configuración y arquitectura actual de los proyectos React y NestJS antes de realizar cambios.
+
+## Objetivo general
+
+Crear una aplicación de escritorio para Windows que incluya:
+
+* React como interfaz.
+* NestJS como backend local.
+* PostgreSQL local.
+* Electron como contenedor de escritorio.
+* Un único instalador final para el cliente.
+* Persistencia de datos entre actualizaciones.
+* Ejecución automática de migraciones.
+* Funcionamiento sin conexión a Internet.
+* Instalación sin requerir previamente Node.js, PostgreSQL ni otras herramientas.
+
+El cliente debe recibir un único archivo similar a:
+
+```text
+WildSystems-Inventory-Setup-1.0.0.exe
+```
+
+Internamente, ese instalador debe instalar tanto la aplicación como PostgreSQL.
+
+## Diagnóstico inicial obligatorio
+
+Antes de modificar archivos, revisa y muestra un diagnóstico breve de:
+
+* estructura actual de `react`
+* estructura actual de `nest`
+* gestor de paquetes utilizado
+* scripts actuales
+* proceso de compilación de React
+* proceso de compilación de NestJS
+* configuración actual de TypeORM
+* entidades existentes
+* entidad o módulo de usuarios
+* migraciones existentes
+* configuración actual de variables de entorno
+* ubicación exacta del instalador de PostgreSQL
+* herramienta recomendada para empaquetar Electron
+* estrategia recomendada para crear un único instalador
+
+Después del diagnóstico, procede con la implementación.
+
+## Arquitectura esperada
+
+Puedes crear una nueva carpeta en la raíz:
+
+```text
+electron/
+```
+
+La estructura final podría ser similar a:
+
+```text
+/
+├── react/
+├── nest/
+├── electron/
+├── installers/
+│   └── postgresql-17.10-2-windows-x64.exe
+└── package.json
+```
+
+Puedes mover el instalador de PostgreSQL a `installers/` si eso facilita el empaquetado.
+
+Evita reorganizar innecesariamente los proyectos React y NestJS.
+
+## Electron
+
+Implementa Electron utilizando TypeScript.
+
+Electron debe encargarse de:
+
+1. Verificar que PostgreSQL esté instalado.
+2. Verificar que el servicio de PostgreSQL esté activo.
+3. Esperar hasta que PostgreSQL acepte conexiones.
+4. Verificar que la base de datos de la aplicación exista.
+5. Crear la base de datos en la primera instalación.
+6. Ejecutar las migraciones pendientes.
+7. Iniciar NestJS como proceso local.
+8. Esperar a que NestJS responda.
+9. Abrir React.
+10. Cerrar correctamente NestJS cuando se cierre Electron.
+11. Evitar dos instancias simultáneas de la aplicación.
+12. Registrar errores y eventos importantes.
+
+La interfaz principal no debe mostrarse hasta que PostgreSQL, las migraciones y NestJS estén listos.
+
+Mientras se inicializan los servicios, muestra una pantalla de carga con estados como:
+
+```text
+Verificando PostgreSQL...
+Conectando con la base de datos...
+Ejecutando migraciones...
+Iniciando servidor local...
+Abriendo aplicación...
+```
+
+## Seguridad de Electron
+
+Configura Electron con buenas prácticas:
+
+```typescript
+nodeIntegration: false
+contextIsolation: true
+sandbox: true
+```
+
+Además:
+
+* utiliza un archivo `preload`
+* no expongas APIs completas de Node a React
+* valida cualquier comunicación IPC
+* no utilices `remote`
+* evita navegación externa no autorizada
+* bloquea la creación de ventanas externas no permitidas
+* no permitas acceso directo de React al sistema de archivos
+* aplica una política de contenido apropiada
+* no expongas credenciales al frontend
+
+NestJS debe escuchar solamente en:
+
+```text
+127.0.0.1
+```
+
+Nunca en:
+
+```text
+0.0.0.0
+```
+
+## React
+
+Compila React para producción y cárgalo dentro de Electron.
+
+En desarrollo:
+
+* React puede ejecutarse con su servidor de desarrollo.
+* Electron puede cargar la URL local de desarrollo.
+
+En producción:
+
+* Electron debe cargar el build local de React.
+* No debe depender de Internet.
+* No debe depender de un servidor frontend externo.
+
+Centraliza la URL de la API.
+
+React debe consumir NestJS mediante una dirección similar a:
+
+```text
+http://127.0.0.1:PUERTO_LOCAL
+```
+
+No dejes URLs de desarrollo escritas directamente en varios archivos.
+
+## NestJS
+
+Compila NestJS para producción.
+
+NestJS debe ejecutarse como proceso hijo de Electron.
+
+La computadora del cliente no debe necesitar Node.js instalado.
+
+Evalúa y utiliza una estrategia compatible con Electron, por ejemplo ejecutar NestJS con el runtime de Electron utilizando:
+
+```text
+ELECTRON_RUN_AS_NODE=1
+```
+
+Configura correctamente:
+
+* archivo principal compilado
+* variables de entorno
+* directorio de trabajo
+* puerto local
+* manejo de errores
+* reinicio controlado
+* cierre del proceso
+* stdout
+* stderr
+* logs persistentes
+
+No modifiques la lógica de negocio existente salvo que sea necesario.
+
+## PostgreSQL
+
+Ahora se utilizará el instalador oficial:
+
+```text
+postgresql-17.10-2-windows-x64.exe
+```
+
+No utilices los binarios ZIP ni implementes manualmente `initdb`, salvo que sea estrictamente necesario para una tarea posterior.
+
+El instalador principal de la aplicación debe incluir este `.exe` y ejecutarlo automáticamente durante la primera instalación.
+
+PostgreSQL debe instalarse únicamente cuando la instancia administrada por la aplicación no exista.
+
+## Instalación silenciosa de PostgreSQL
+
+Investiga primero los parámetros reales soportados por:
+
+```text
+postgresql-17.10-2-windows-x64.exe
+```
+
+Puedes consultarlos mediante:
+
+```powershell
+postgresql-17.10-2-windows-x64.exe --help
+```
+
+No inventes parámetros.
+
+Configura la instalación desatendida para instalar únicamente lo necesario:
+
+```text
+PostgreSQL Server
+Command Line Tools
+```
+
+No instalar:
+
+```text
+pgAdmin 4
+Stack Builder
+```
+
+La instalación debe realizarse sin intervención del cliente, excepto la autorización de administrador de Windows.
+
+Configura una instalación similar a:
+
+```text
+Directorio de instalación:
+C:\Program Files\PostgreSQL\17
+
+Directorio de datos:
+C:\ProgramData\WildSystems\Inventory\postgres-data
+
+Servicio:
+WildSystemsPostgreSQL
+
+Host:
+127.0.0.1
+
+Puerto:
+5434
+```
+
+El puerto debe ser configurable y validado previamente.
+
+No asumas que `5432` está disponible.
+
+## Instancia propia
+
+No utilices de forma automática cualquier PostgreSQL existente en la computadora.
+
+La aplicación debe identificar su propia instancia mediante:
+
+```text
+Servicio: WildSystemsPostgreSQL
+Base de datos: wildsystems_inventory
+Usuario: wildsystems_app
+Puerto: 5434
+```
+
+Si existe otra instalación de PostgreSQL, no debes modificarla ni eliminarla.
+
+Antes de instalar PostgreSQL, verifica:
+
+* si el servicio `WildSystemsPostgreSQL` existe
+* si el directorio de datos existe
+* si el puerto está ocupado
+* si PostgreSQL ya fue instalado por una versión anterior de la aplicación
+
+Si la instancia administrada ya existe, omite completamente la instalación de PostgreSQL.
+
+## Usuario administrador de PostgreSQL
+
+Durante la instalación silenciosa, PostgreSQL solicitará o necesitará una contraseña para el usuario administrador.
+
+No utilices contraseñas simples como:
+
+```text
+postgres
+admin
+123456
+```
+
+Genera una contraseña aleatoria durante la primera instalación.
+
+No la escribas directamente en el código fuente.
+
+No la subas al repositorio.
+
+No la registres en logs.
+
+## Credenciales persistentes
+
+Las credenciales generadas durante la primera instalación deben conservarse para futuras versiones.
+
+Utiliza una solución apropiada para Windows, preferiblemente:
+
+* Windows DPAPI
+* Electron `safeStorage`
+* Windows Credential Manager
+
+No expongas credenciales a React.
+
+Electron debe entregar a NestJS únicamente las variables necesarias para conectarse.
+
+## Base de datos de la aplicación
+
+Después de instalar PostgreSQL:
+
+1. Espera a que el servicio esté activo.
+2. Espera hasta que el servidor acepte conexiones.
+3. Conéctate con el usuario administrador.
+4. Crea el usuario de aplicación si no existe.
+5. Crea la base de datos si no existe.
+6. Asigna la base de datos al usuario de aplicación.
+7. Ejecuta migraciones.
+8. Inicia NestJS.
+
+Utiliza:
+
+```text
+Base de datos: wildsystems_inventory
+Usuario: wildsystems_app
+```
+
+La contraseña de `wildsystems_app` también debe generarse de manera segura.
+
+## Configuración de PostgreSQL
+
+Configura PostgreSQL para que:
+
+* escuche únicamente en `127.0.0.1`
+* no exponga el servidor a otros equipos de la red
+* utilice autenticación con contraseña
+* utilice el puerto configurado
+* almacene los datos fuera de la carpeta de instalación de Electron
+
+No abras puertos en el Firewall de Windows porque la base de datos será exclusivamente local.
+
+## Directorios persistentes
+
+Los datos no deben guardarse dentro de la carpeta reemplazable de Electron.
+
+Utiliza:
+
+```text
+C:\ProgramData\WildSystems\Inventory\
+```
+
+Con una estructura similar a:
+
+```text
+C:\ProgramData\WildSystems\Inventory\
+├── postgres-data\
+├── config\
+├── logs\
+└── backups\
+```
+
+Estas carpetas deben conservarse durante:
+
+* reinstalaciones
+* actualizaciones
+* reparación de la aplicación
+* cambios de versión
+
+No las borres automáticamente al desinstalar la aplicación.
+
+## TypeORM
+
+Revisa la configuración actual de TypeORM en NestJS.
+
+Configura NestJS para conectarse mediante variables de entorno similares a:
+
+```text
+DB_HOST=127.0.0.1
+DB_PORT=5434
+DB_NAME=wildsystems_inventory
+DB_USERNAME=wildsystems_app
+DB_PASSWORD=contraseña_generada
+```
+
+En producción no utilices:
+
+```typescript
+synchronize: true
+```
+
+Debe utilizarse:
+
+```typescript
+synchronize: false
+```
+
+y las tablas deben crearse mediante migraciones.
+
+## Tabla de usuarios
+
+El proyecto NestJS ya contiene una entidad o módulo de usuarios.
+
+Revisa las entidades reales existentes.
+
+No crees una nueva entidad `User` si ya existe.
+
+Genera o adapta una migración inicial que cree correctamente:
+
+* tabla de usuarios
+* columnas reales de la entidad
+* claves primarias
+* restricciones
+* índices
+* enums
+* relaciones
+* claves foráneas
+
+Si la entidad de usuarios depende de otras tablas, incluye también las migraciones necesarias.
+
+Si existen más entidades registradas actualmente, crea todas las tablas necesarias para que el backend funcione correctamente.
+
+La primera ejecución debe comprobar que las migraciones se completaron antes de iniciar NestJS.
+
+## Migraciones
+
+TypeORM debe registrar las migraciones ejecutadas.
+
+Cuando la aplicación se actualice:
+
+```text
+Versión 1.0.0
+- instala PostgreSQL
+- crea la base de datos
+- ejecuta migraciones iniciales
+- instala Electron, React y NestJS
+
+Versión 1.1.0
+- no reinstala PostgreSQL
+- no crea otra base de datos
+- conserva todos los datos
+- actualiza Electron, React y NestJS
+- ejecuta únicamente migraciones pendientes
+```
+
+Las migraciones deben ejecutarse antes de abrir la interfaz principal.
+
+## Respaldo antes de migraciones
+
+Antes de ejecutar migraciones durante una actualización:
+
+1. Detecta que existen migraciones pendientes.
+2. Ejecuta `pg_dump`.
+3. Guarda el respaldo en:
+
+```text
+C:\ProgramData\WildSystems\Inventory\backups
+```
+
+4. Comprueba que el respaldo fue creado correctamente.
+5. Ejecuta las migraciones.
+
+Si el respaldo falla, no ejecutes las migraciones.
+
+Si una migración falla:
+
+* no abras la aplicación
+* conserva la base de datos
+* registra el error
+* muestra un mensaje entendible
+* no reinicialices PostgreSQL
+* no borres datos
+
+## Instalador único
+
+Configura un único instalador para Windows.
+
+Evalúa utilizar:
+
+```text
+electron-builder
+```
+
+junto con NSIS, o una combinación con WiX Toolset si es necesario para ejecutar correctamente el instalador de PostgreSQL.
+
+El instalador final debe contener:
+
+* Electron
+* React compilado
+* NestJS compilado
+* runtime necesario
+* instalador `postgresql-17.10-2-windows-x64.exe`
+* migraciones
+* scripts de inicialización
+* iconos
+* recursos
+
+PostgreSQL debe ejecutarse como prerrequisito únicamente en la primera instalación.
+
+El cliente no debe recibir dos instaladores separados.
+
+## Flujo del instalador
+
+El instalador debe realizar aproximadamente:
+
+```text
+1. Solicitar permisos de administrador.
+2. Verificar si existe WildSystemsPostgreSQL.
+3. Si no existe, instalar PostgreSQL silenciosamente.
+4. Esperar a que el servicio esté disponible.
+5. Instalar Electron, React y NestJS.
+6. Crear la base de datos y usuario si no existen.
+7. Guardar la configuración protegida.
+8. Ejecutar migraciones.
+9. Crear accesos directos.
+10. Abrir la aplicación.
+```
+
+## Actualizaciones
+
+Cuando el cliente instale una versión posterior:
+
+```text
+WildSystems-Inventory-Setup-1.1.0.exe
+```
+
+el instalador debe:
+
+* detectar la versión anterior
+* cerrar Electron y NestJS
+* reemplazar los archivos de la aplicación
+* conservar PostgreSQL
+* conservar el servicio
+* conservar el directorio de datos
+* conservar credenciales
+* conservar respaldos
+* ejecutar migraciones pendientes
+* iniciar la nueva versión
+
+No reinstales PostgreSQL en cada actualización.
+
+## Desinstalación
+
+La desinstalación normal debe eliminar:
+
+* Electron
+* React compilado
+* NestJS compilado
+* accesos directos
+
+No debe eliminar automáticamente:
+
+```text
+C:\ProgramData\WildSystems\Inventory\postgres-data
+C:\ProgramData\WildSystems\Inventory\backups
+```
+
+Tampoco debe eliminar automáticamente el servicio de PostgreSQL ni la base de datos.
+
+La eliminación completa de datos debe ser una acción independiente, explícita y con advertencia.
+
+## Desarrollo
+
+Agrega scripts claros para:
+
+```text
+npm run dev
+npm run build
+npm run package
+npm run make
+```
+
+Adapta los comandos al gestor de paquetes real.
+
+En desarrollo debe ser posible iniciar:
+
+* React
+* NestJS
+* Electron
+
+El entorno de desarrollo puede conectarse a una instancia local de PostgreSQL existente o a la instancia instalada para pruebas.
+
+No debe intentar reinstalar PostgreSQL cada vez que se ejecuta `npm run dev`.
+
+## Logs
+
+Guarda logs en:
+
+```text
+C:\ProgramData\WildSystems\Inventory\logs
+```
+
+Registra:
+
+* versión de la aplicación
+* detección de PostgreSQL
+* estado del servicio
+* puerto utilizado
+* inicio de NestJS
+* errores de NestJS
+* migraciones ejecutadas
+* respaldos creados
+* errores del instalador
+* rutas utilizadas
+
+Nunca registres:
+
+* contraseñas
+* tokens
+* secretos
+* cadenas completas de conexión
+
+## Pruebas obligatorias
+
+Verifica al menos:
+
+1. Electron abre React.
+2. NestJS inicia localmente.
+3. PostgreSQL se instala automáticamente en una computadora limpia.
+4. PostgreSQL no se reinstala si ya existe `WildSystemsPostgreSQL`.
+5. NestJS se conecta a la base de datos.
+6. Las migraciones crean la tabla de usuarios.
+7. Se puede crear y consultar un usuario.
+8. Los datos permanecen después de cerrar la aplicación.
+9. Los datos permanecen después de actualizar la aplicación.
+10. PostgreSQL escucha únicamente en `127.0.0.1`.
+11. NestJS escucha únicamente en `127.0.0.1`.
+12. La versión 1.1 ejecuta solamente las migraciones pendientes.
+13. La aplicación funciona sin Node.js instalado.
+14. La aplicación funciona sin PostgreSQL previamente instalado.
+15. No existen rutas absolutas dependientes de la computadora de desarrollo.
+16. Una desinstalación normal no elimina la base de datos.
+17. Los errores quedan registrados en archivos de logs.
+
+## Entregables
+
+Al finalizar:
+
+1. Implementa todos los cambios necesarios.
+2. Muestra la estructura final.
+3. Enumera archivos creados y modificados.
+4. Explica cómo ejecutar en desarrollo.
+5. Explica cómo compilar React.
+6. Explica cómo compilar NestJS.
+7. Explica cómo ejecutar Electron.
+8. Explica cómo generar el instalador final.
+9. Explica cómo se instala PostgreSQL silenciosamente.
+10. Explica dónde se almacenan los datos.
+11. Explica cómo se protegen las credenciales.
+12. Explica cómo se ejecutan las migraciones.
+13. Explica cómo crear una migración para la versión 1.1.
+14. Explica cómo probar la actualización.
+15. Indica cualquier limitación o paso manual pendiente.
+
+No realices una implementación simulada.
+
+Revisa los proyectos reales existentes y adapta la solución a su arquitectura actual.
+
+No elimines lógica existente sin justificación.
+
+No utilices datos falsos para demostrar la conexión.
+
+La validación final debe realizarse conectando NestJS con el PostgreSQL local instalado y comprobando realmente que las tablas fueron creadas mediante migraciones.
